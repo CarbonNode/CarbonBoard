@@ -1,5 +1,7 @@
 # CarbonBoard
 
+**This file is a router.** Every session and sub-agent loads it whole and reads it again on every step, so it keeps only how to build and deploy, and what holds whatever you touch: the microphone chain, the watchdog scripts that sit beside this file, how to diagnose the rig, and mute. On 2026-12-24 the text about one area moved, word for word, into the files listed under **Where the rest lives**: open the one that covers your work before the first edit. New area rules go in those files, not here. This file was 36.5 KB; keep it under 24,000 bytes.
+
 ## Build & Release
 
 - Build installer: `npm run build && npx electron-builder --win`
@@ -12,54 +14,17 @@
   passes only when `main.log` says `ready` and `:9502` answers; otherwise it restores the previous
   build. Never hand-run a build or installer on the box: Conduit's deploy guard refuses it.
 
-## Groups: one tile that flies out (2026-09-18)
+## Where the rest lives (read the file before you touch its area)
 
-A **group** (`sub_categories`, "Add Group" inside a category) is, by default, ONE tile on the
-board ??? a stacked square showing up to four of its members' art and a count. Clicking it opens
-a **flyout** anchored to the tile with every member as a normal `SoundCard` (click plays; the
-flyout stays open so you can fire several); **shift-click** the tile, the dice on it, or
-**Random** in the flyout plays a random member (never the same one twice in a row). Right-click:
-Open / Play random / Rename / Show inline / Delete. "Show inline" (`collapsed = false`) turns
-it back into the old header-plus-section layout, and the section header's collapse arrow
-reverses it. The row (list-view) form opens the same flyout. Component: `src/components/GroupStack.tsx`;
-wiring in `SoundGrid.tsx` (stacks render ahead of the ungrouped sounds; a sound dragged onto a
-stack joins it; dropping on the board around it ungroups).
+Claude Code loads a folder's `CLAUDE.md` by itself when a session opens a file in that folder. A GPT session, a sub-agent, or work done on the rig through a shell, the HTTP API or a Cortex tool without opening a repo file must open it by hand. The `notes-*.md` files never load by themselves. Paths in the moved text are still written from the repo root.
 
-The phone remote (`electron/web-remote.html`) draws the same stacks, opening a bottom sheet
-with the members and a RANDOM button. `/api/categories` carries `collapsed` per sub-category.
-
-**The clip server owns groups too.** A server clip may carry `group` (`server/server.js`,
-POST/PATCH `/api/clips`), and `clip-sync.ts` maps it to a sub-category by name inside the
-clip's category ??? created collapsed on first sight. The console's Edit-clip sheet sets it. Sync
-writes `subCategoryId` only when the server names a group (`COALESCE`), so a sound dragged into
-a purely local group stays there. Groups' names are the only thing not stored per clip: rename
-one on the desktop and the server's `group` string is unchanged, so the next sync creates the
-old name again ??? rename from the console (edit each clip) if the group came from the server.
-
-**Drag to combine / drop into a flyout.** Dragging a sound onto the MIDDLE of another card
-(inner 50%) shows "Group together" and drops the pair into a new group (rename asked at once),
-or into the target's existing group; the edges still reorder. Dropping into an open flyout, or
-onto the tile, joins that group; dragging a member out of the flyout onto the board ungroups it.
-
-**Tile size** (the resize glyph in the board header): width in px drives `repeat(auto-fill,
-minmax(W, 1fr))`, height is the art area in px (tiles can be wide, tall or square); both live
-in settings (`tileWidth`, `tileHeight`, 0 = the responsive default).
-
-**The renderer must reload the LIBRARY on `settings:updated`**, not just settings ??? the
-clip-server sync sends that same signal when it adds rows, and until 2026-09-18 the window kept
-its boot-time list: a clip synced after launch was invisible on the board and, because
-`hotkey:triggered` looked the id up in that stale list, `/api/play-clip` answered `success`
-while nothing played. That is exactly how the fresh dog barks "never played" while every older
-clip did. The hotkey handler now also fetches an unknown id from main before giving up.
-
-**Seek** rides on `POST /api/pause` as `action: "seek:<seconds>"` (position within the trimmed
-clip) because the node agent forwards only `action`/`soundId`/`clipId` to that route; the
-console's transport bar uses it (click or drag the progress line).
-
-The clip server also stores `imagePos {x,y}` (percent, null = centre) ??? where the button art's
-subject is, applied as `object-position` on the console's cover-cropped tiles and set from the
-console's Edit-clip crop control. CarbonBoard's own thumbnails are separate files and do not
-read it (yet).
+<!-- icm:routes:begin -->
+- `electron/CLAUDE.md` -- the main process's HTTP API and the tray: playback transport (`GET /api/playing`, `POST /api/pause` and `POST /api/stop` with a body for one clip), loudness past 100% (each clip through its own `AudioContext` + `GainNode`; close the context when the clip ends or is stopped, or the chain-watch heal cannot release the cable), the tray menu in `electron/tray.ts` (verdict header and dot, Restart mic feed, Profile / Microphone / Headphones lists, Mute mic, Reconnect Stream Decks and the stuck-deck watch in `electron/streamdeck-health.ts`) and the device picker API (`GET /api/audio/pick`; `POST /api/audio/input` sets the mic CarbonBoard CAPTURES, never the Windows default recording device, which stays CABLE Output). Read before editing anything under `electron/`, calling those routes, or reviving a Stream Deck that Windows shows and the Stream Deck app dropped (the tray's Reconnect Stream Decks, or `pnputil /restart-device` from the agent shell).
+- `streamdeck/CLAUDE.md` -- the Stream Deck plugin (`streamdeck/dev.carbon.carbonboard.sdPlugin`): the Mic Mute and Mic Boost keys, the Discord Call keys (`bin/discord.js`, the StreamKit sign-in, no Discord application and no secret; `/api/discord/*` in the app is still broken), and installing the plugin or placing a key by hand. A key polls `GET /api/audio/mic`, never `/api/audio/status` (a PowerShell per call); a face drawn at runtime goes out through `encodeURIComponent`, or a `%` or `#` silently keeps the old picture; stop Stream Deck with `Stop-Process`, not `taskkill /F /T /IM StreamDeck.exe`, and check it is gone before editing a profile. Its doc is `streamdeck/README.md` (key faces, install steps). Read before touching `streamdeck/`, a Stream Deck profile on the rig, or the Discord mixer.
+- `notes-mic-feed-watch.md` -- how the app judges the feed by signal and heals it (`electron/chain-watch.ts`: the meters on CABLE Input and on the mic endpoint, `judgeCapture()`, `judgeSilence()`, one re-open per 20 s, three strikes in ten minutes then a relaunch) and the noise gate (`updateLevel` in `src/lib/store.tsx`: 400 ms hold, floor capped at 25), with the incidents of 2026-09-15 and 2026-09-17 behind each. A heal stops every clip on purpose; the watch never acts without a live meter reading; an always-open gate must be paired with a level-based "expecting", or the watch re-opens the mic every 20 s. It names the trail: `chain.log`, the `gate open lvl=` lines in `renderer.log`, the `chain` block of `GET /api/audio/status`, and `POST /api/audio/passthrough/restart` as the manual handle. Read before editing `chain-watch.ts` or the gate, and on a "mic dead", "dropping out" or "silent" report before changing anything.
+- `notes-groups.md` -- Groups (2026-09-18): one tile that flies out (`src/components/GroupStack.tsx`, `SoundGrid.tsx`, the phone remote `electron/web-remote.html`), the clip server owning groups (`server/server.js`, `clip-sync.ts`), drag to combine, tile size, seek on `POST /api/pause` as `action: "seek:<seconds>"`, and `imagePos`. The renderer must reload the LIBRARY on `settings:updated`, not just settings; sync writes `subCategoryId` only when the server names a group; a group that came from the server is renamed from the console, not on the desktop. Read before touching groups, the board grid, clip sync or the phone remote.
+- `README.md` -- the readme from the initial commit, when the app was named Squeetboard: features, development install, and usage for a person at the window. It does not cover the microphone passthrough, the rig or the deploy; this file and the ones above are the authority on those.
+<!-- icm:routes:end -->
 
 ## The microphone chain (read before touching anything in `src/lib/store.tsx`)
 
@@ -88,6 +53,12 @@ The symptom when it goes wrong is not subtle in the logs and invisible in the UI
 reports a healthy mic while the audio-session list shows CarbonBoard holding two capture
 devices. On 2026-09-11 it held the Astro A50 headset mic for half an hour after the
 profile had moved to the Insta360.
+
+Diagnosing this by hand: `_who3.ps1` (interactive session only) lists every audio session
+with its volume, mute and a peak meter, plus the endpoint meters and the default device per
+role. **Do not play clips as a test** ??? the cable is Discord's microphone, everyone on the
+call hears it. Let his own speech be the signal: a peak on the headset capture session with
+nothing on CABLE Input is the proof.
 
 ### `micwatch.ps1` G?????? the watchdog
 
@@ -134,78 +105,6 @@ privacy flag (`CapabilityAccessManager\ConsentStore\microphone`, `LastUsedTimeSt
 one. Two days of `micwatch.log` and the live audio-session list both showed CarbonBoard
 holding only the Insta360. Use `_who2.ps1` (endpoint to PID, ground truth) instead, and
 remember it must run in the interactive session.
-
-### The feed can die below JavaScript, and nothing above it can tell ??? 2026-09-15
-
-For 75 minutes the passthrough was "healthy" by every check that existed: the right mic
-captured, the AudioContext running, the `<audio>` element playing, CarbonBoard listed in the
-Windows session list rendering into CABLE Input, `micwatch.log` saying `ok` every five
-minutes. Peak meters on the CABLE Input endpoint read exact digital silence the whole time ???
-for clips as well as the mic ??? and Rober had to point Discord at the headset directly.
-
-Chromium shares **one physical output stream per device** across every element routed to it
-(the mixer behind `setSinkId`). That stream died when the 08:52 profile switch restarted the
-Windows audio engine, and it stayed dead: "playing" is a property of the element, not of the
-audio, so every element routed to the cable ??? the passthrough and every clip ??? played into
-nothing. Re-applying the same profile does not restart the passthrough (same label, nothing
-to change), so the key press at 10:06 changed nothing either. Stopping the passthrough,
-waiting, and starting it again rebuilt the sink and everything flowed.
-
-The cure is now automatic, and it works by **signal, not state** (`electron/chain-watch.ts`):
-
-- A resident PowerShell meter reads `IAudioMeterInformation` on the CABLE Input endpoint five
-  times a second (re-opened every minute, because a meter on a re-enumerated endpoint reads
-  0 forever). The renderer reports every 500 ms whether anything *should* be on the cable:
-  gate open (someone speaking) or a clip playing.
-- Signal expected for 3 s with nothing on the cable = dead. Heal = `mic:restart` to the
-  renderer, which stops every clip, stops the passthrough, waits 800 ms and starts it. Clips
-  are stopped on purpose: anything still routed to the cable keeps the dead stream referenced.
-- One heal per 20 s; three failed heals inside ten minutes relaunch the app (a fresh audio
-  service is all that is left to try), with a 30-minute cooldown stamp (`chain.relaunch`) so
-  it cannot loop. It never acts without a live meter reading.
-- Trail: `carbonboard-data/chain.log` (events only), and **`renderer.log`** ??? the renderer
-  console (warnings, errors, anything mentioning the audio path) is now on disk, so the next
-  silent failure comes with its own story instead of a CDP relaunch after the fact.
-- `GET /api/audio/status` carries a `chain` block (`meterAlive`, `cablePeak`,
-  `cableSignalAgoMs`, `expecting`, `gateOpen`, `level`, `stuckForMs`, `deadEvents`,
-  `relaunches`) and `POST /api/audio/passthrough/restart` is the manual handle. `micwatch.ps1`
-  logs the chain summary on every run, re-opens the passthrough as part of its heal, and
-  escalates to an app restart when `stuckForMs` passes 90 s.
-
-### The gate chopped words, and called it a dropout -- 2026-09-15 (later the same day)
-
-The chain watch above answers "is the cable dead"; it says nothing about a cable that is
-alive and carrying half of every sentence. The noise gate (`updateLevel` in `src/lib/store.tsx`)
-closed the instant the level fell below `threshold - 15` and re-opened only once the next word
-was already above `threshold`. Speech is full of 100-300 ms holes below any sane threshold,
-so each one cut the cable and cost the first consonant of the next word -- which on the far
-end of a Discord call is "the mic keeps dropping out". Discord then ran its own VAD on top of
-the chopped signal.
-
-- The gate now HOLDS 400 ms before closing (any sample back above the close threshold resets
-  the clock), opens in 5 ms and releases over 60 ms, with every ramp scheduled from the current
-  gain so an open cannot fight a half-finished close.
-- The noise floor is sampled only once the gate has been closed for 600 ms; before, the tail
-  of the last word went into the floor and dragged the threshold up mid-conversation.
-- The floor is capped at 25 (threshold at 50). A gate that can no longer open is the worse
-  failure: noise that gets through meets Discord's Krisp, speech that does not is simply gone.
-- Every open and close is logged to `renderer.log` (`gate open lvl=.. thr=.. quiet-for=..ms`,
-  `gate closed after ..ms open`). Read that first on the next "dropping out" report: many
-  short opens with sub-second `quiet-for` gaps means the gate is still chopping; no lines at
-  all while he is talking means the level never reaches the threshold (floor too high, or the
-  wrong microphone); a healthy conversation is opens of seconds separated by gaps of seconds.
-- The rest of the chain is unchanged: `micNoiseSuppression` (Chromium NS) stays on, Discord
-  keeps its own sensitivity. If the gate still gets in the way, the honest next step is to turn
-  it OFF (manual mode, threshold 0) and let Discord be the only gate -- but `expects()` in
-  `chain-watch.ts` uses `gateOpen`, so an always-open gate must be paired with a level-based
-  "expecting" or the watch will judge every quiet moment a dead feed and re-open the mic every
-  20 s.
-
-Diagnosing this by hand: `_who3.ps1` (interactive session only) lists every audio session
-with its volume, mute and a peak meter, plus the endpoint meters and the default device per
-role. **Do not play clips as a test** ??? the cable is Discord's microphone, everyone on the
-call hears it. Let his own speech be the signal: a peak on the headset capture session with
-nothing on CABLE Input is the proof.
 
 ### "Virtual mic through the A50 broken again" with every check green (2026-09-19)
 
@@ -296,29 +195,6 @@ and the fault is corrected within one watchdog pass (<= ~75 s).
   volume and mute are the Windows layer; nothing in this app sets them, and two separate faults
   now (capture at 50% on 09-19, render muted on 09-28) have been exactly that layer.
 
-
-## Playback transport + loudness over the HTTP API (2026-09-15)
-
-- `GET /api/playing` (also embedded as `playback` in `/api/audio/status`, which is what the
-  Cortex gateway's existing `soundboard.audio_status` RPC reads): every clip playing right
-  now ??? `id`, `clipId` (the clip-server id, what the console keys its tiles on), `name`,
-  `position`, `duration` (both in trimmed seconds), `paused`, `startedAt` ??? plus
-  `allowConcurrentPlayback`, `masterVolume`, `monitorVolume`. The renderer reports it over
-  `playback:state` 4x a second while anything plays (`store.tsx`, next to the mic
-  telemetry); a report older than 3 s is answered as empty rather than frozen.
-- `POST /api/pause` and `POST /api/stop` now take an optional body `{ action?: pause|resume|toggle,
-  soundId? | clipId? }` ??? one clip while several are layered. No body = the old behaviour
-  (toggle the last-started clip / stop everything). Delivered to the renderer as
-  `playback:control`.
-- **Loudness past 100%.** An `<audio>` element caps at 1.0, so `playSound` now routes each
-  clip through its own `AudioContext` + `GainNode` (`attachGain`), `setSinkId` on the
-  context for device routing, and the master/monitor sliders go to **400%**
-  (`clampGain`, ceiling 8 = 2x clip boost x 4x master; past 0 dBFS it clips on purpose).
-  When a sink refuses a context (an older Chromium, or a special id like `communications`)
-  it falls back to the element path, clamped to 100% as before. Contexts are closed when the
-  clip ends or is stopped, so the chain-watch heal (`stopAllSounds`) still releases the
-  cable's shared output stream.
-
 ### CarbonBoard did not start at logon (2026-09-16) ??? what the logs could and could not say
 
 Boot 09:38:29, logon 09:39:07, `micwatch` popped "CarbonBoard is not running - your Discord mic is
@@ -333,102 +209,6 @@ dead" at 09:40:37 and then did nothing; `_watchdog.ps1` (logon trigger, repeat 2
   before it will pop a message box.
 - `CarbonBoardWatchdog` task: logon trigger with a 30 s delay, repeating every 1 min (was no delay,
   2 min); `_watchdog.ps1` logs every run (`ok pid=??? since ???` / `restarted`).
-
-### The tray icon is the mic's control panel (2026-09-17)
-
-`electron/tray.ts`. Left- or right-click the CarbonBoard icon in the notification area
-(bottom-right of Windows) for the mic feed's controls, built fresh on every open from
-in-memory caches so it pops instantly:
-
-- **Header** ??? the chain's verdict (`ChainWatch.verdict()`): `??? Mic feed OK - <mic>`,
-  `??? Mic feed DEAD for Ns`, `??? Mic silent for Ns`, `??? Mic feed: no word from the app
-  window`, `??? Mic feed OFF`. The same verdict paints a **dot on the icon** (red = dead or
-  silent, amber = blind or muted, none = fine) and the tooltip, refreshed every 2 s, so a
-  dead feed is visible before anyone on the call has to say so.
-- **Restart mic feed** = `chain.heal('tray')`: the same re-open the watch does on its own.
-- **Re-pin cable as the Windows mic** = `ensureCablePinned` + `ensureCableFormat`.
-- **Profile ???** radio list from `audio-profiles.json` ??? `applyProfile` (+ toast).
-- **Microphone ???** every active capture endpoint except the cable ??? `setCaptureMic(label)`;
-  the renderer follows the label and re-opens the stream. **Headphones / speakers ???** every
-  active render endpoint except CABLE Input ??? `setDefaultOutput`; the device watch then
-  adopts a matching profile as if a Stream Deck key had done it. Lists come from
-  `audioRig.listDevices()` (now a real `ListNames` enumeration, refreshed every 30 s in the
-  background; "Refresh list" forces it).
-- **Mute mic** (checkbox) flips `micPassthroughEnabled`. Then Show / Stop all / Open logs
-  folder / **Restart CarbonBoard** (`app.relaunch`) / Quit.
-- **Reconnect Stream Decks** (2026-11-13, `electron/streamdeck-health.ts`): restarts the Stream
-  Deck app (`Stop-Process` on `StreamDeck` and its plugin children, then `StreamDeck.exe --runinbk`
-  through `Win32_Process.Create` so it lives outside any job object), then reads the NEW
-  `StreamDeck.log` and toasts which decks reported `connected`, or which are still missing.
-  Why: a USB hub reset dropped both decks; the app re-opened the Stream Deck+ but its first
-  re-open of the 15-key MK.2 (every audio-profile key) failed `Preheat Read FW version`, it
-  purged the deck and never retried, while Windows showed the device present and OK. The
-  watch reads the log tail every 10 s (only when its mtime moves): a deck whose last event
-  says plugged in (`attached`, `Problem with connecting HID device`) but not open for 8 s is
-  **stuck** -> one toast per episode and a "<deck> is not responding - click to reconnect" line
-  at the top of the menu. A plain unplug (`disconnected` -> `purged` -> `detached`) is not stuck.
-  Log: `carbonboard-data/streamdeck.log`. Without the app, `pnputil /restart-device
-  "USB\VID_0FD9&PID_0080\<serial>"` from the agent shell (SYSTEM) does the same for one deck.
-
-### The device picker API (2026-11-13): Cortex Desktop's Shift+` Audio tab
-
-`GET /api/audio/pick` answers every microphone and playback device with the one in use marked
-(`{ inputs: [{name, current}], outputs: [...], at, micMuted }`), straight from the tray's warm
-device cache (`cachedDevices()` in `electron/tray.ts`, re-read every 30 s; older than a minute is
-re-read first), so it never makes an overlay opening mid-game wait on PowerShell.
-`POST /api/audio/input { name }` sets the mic CarbonBoard CAPTURES (`setCaptureMic`, as the tray's
-Microphone menu), never the Windows default recording device, which stays CABLE Output.
-`POST /api/audio/output { name }` sets the Windows default playback device (`setDefaultOutput`).
-Both refuse a name the lists do not hold (404) and toast like the tray. The cable's own two ends
-are never offered.
-
-### The capture side can die too, and nothing judged it (2026-09-17)
-
-The mic sat dead from 2026-09-16 12:47 to 2026-09-17 13:18 ??? no gate open in `renderer.log`
-for 24 hours, `micwatch` "ok" every five minutes, `chain.log` empty ??? because the chain watch
-only judged the OUTPUT: signal expected (gate open or a clip) and none on the cable. A capture
-stream that delivers exactly zero never opens the gate, so nothing was ever "expected" and the
-feed read healthy. A profile flip (which re-opens the passthrough) fixed it by hand.
-
-`judgeCapture()` in `chain-watch.ts` closes that: with the passthrough on, the renderer's own
-level meter reading **exactly 0 for 45 s** is a capture carrying nothing (a live mic on this rig
-never reads below 5 even between words). It re-opens the passthrough at most every 2 min,
-and **never counts towards a relaunch**. As of 2026-09-19, this fallback only re-opens
-when the Windows mic meter is blind; a metered, quiet microphone is left alone. As of
-2026-09-23, silence and its recovery are log-only: no "Mic is silent" / "Mic is live again"
-popups, since not talking is normal. Automatic refresh timing, tray status, and proven
-dead-feed/recovery alerts remain unchanged. `chain.log` lines: `SILENT  capture reads 0 for Ns ???`, `capture signal
-back after Ns`. `/api/audio/status` ??? `chain.captureSilentForMs` / `captureHeals`; `micwatch`
-logs `capture=signal|SILENT-Ns` on every run.
-
-### The capture side, judged by signal too (2026-09-17, later the same day)
-
-The exact-zero rule above did not catch the next one. 13:47: `_who3` showed the Insta360
-endpoint peaking at -17 dBFS with CarbonBoard its only session, while CarbonBoard's analyser
-read 0-3 of 100 and CABLE Input carried nothing. A dead Chromium capture stream still has a
-little dither, so it never reads exactly 0. `mic:restart` (a re-open) did not fix it; killing
-and relaunching the app did ??? same class as the 09-15 output death, one layer over.
-
-So the capture side is now judged the way the output side is, by **signal against signal**:
-
-- The resident meter reads TWO endpoints: CABLE Input (render) and the profile's capture mic
-  (capture, by label from `carbonboard-data/chain.mic`, which `syncMicFile()` rewrites when the
-  profile's mic changes; the meter re-opens on a change and every 60 s).
-- `judgeCapture()`: on ticks where the mic endpoint is loud (> -30 dBFS) and the app's `peak`
-  (max analyser level since its last report ??? `store.tsx` telemetry) is under 10, that tick is
-  "unheard". Four loud ticks in six seconds, all unheard = **dead capture**. Any heard tick =
-  alive. Quiet mic = unknown, so silence and a mic that is off never count.
-- Output-dead and capture-dead share ONE escalation: re-open (20 s cooldown), three strikes in
-  ten minutes ??? `app.relaunch` (30 min cooldown). `chain.log` says which: `DEAD    capture --
-  mic endpoint peak=0.141 while the app's stream reads 3`. Status carries `micPeak`,
-  `micMeterAlive`, `deadWhy`; the tray header reads "Mic DEAD - app hears nothing".
-- The exact-zero rule stays as `judgeSilence()` (re-open only, never a relaunch).
-
-Ground truth for the next one is still `_who3.ps1` from the desktop session: the Insta360
-row with a peak and the CABLE Input row at 0.0000 is the whole diagnosis. Discord itself was
-fine that afternoon once its Input Device was put back on CABLE Output ??? it had been moved
-to the lapel directly as a workaround, which is why "the virtual mic isn't showing" looked
-like a Discord problem first.
 
 ## Mute is the setting, and the setting is the switch (2026-10-06)
 
@@ -451,43 +231,3 @@ Proof it is muted is the cable, not the flag: `chain.cablePeak` in `/api/audio/s
 about 2e-10 (digital silence) while muted and `renderer.log` has `Mic passthrough stopped`.
 A boot re-enables the passthrough (`enforceAudioRig`), so restarting the app unmutes.
 `micwatch.ps1` already leaves a deliberately-off passthrough alone.
-
-### The Stream Deck key (`streamdeck/`)
-
-`streamdeck/dev.carbon.carbonboard.sdPlugin` is a dependency-free Node plugin. Its mic
-actions: **Mic Mute**, and **Mic Boost Up / Down**, which move the window's own mic slider
-(`micVolume`, 0-200%) 10% a press and show the level on the key. `streamdeck/README.md` has
-the key faces and the install steps. It polls `GET /api/audio/mic` (mute flag + volume) once
-a second while a key is on screen and presses `POST /api/audio/mic` with `{"toggle":true}`
-or `{"volumeStep":0.1}`. Neither touches the audio stack on purpose:
-`/api/audio/status` spawns a PowerShell per call and must never be polled from a key. If
-CarbonBoard does not answer the key shows NO APP rather than a guess. Its log is
-`%APPDATA%\Elgato\StreamDeck\Plugins\dev.carbon.carbonboard.sdPlugin\logs\plugin.log`
-(`(key)` = a press, `(poll)` = a change made somewhere else).
-
-A face drawn at runtime goes out as `data:image/svg+xml,` + `encodeURIComponent(svg)`. Stream
-Deck percent-decodes the URI, so a raw SVG works until it contains a `%` (the boost keys'
-"160%") or a `#` colour, and then the key silently keeps its old picture. Nothing is logged.
-Editing only `bin/plugin.js`? Copy it over and kill the plugin's `node.exe`; Stream Deck
-starts it again by itself, no app restart needed.
-
-**Discord Call keys (2026-10-06).** `bin/discord.js` adds a key that shows the voice channel
-you are in and opens a bundled page (`CarbonBoard Discord`) of the people in it, with volume
-up / down and mute for each, for you only. It signs in to the local Discord client the way
-Discord's StreamKit overlay does, so it needs no Discord application and no secret, and it
-does not go through the app at all. Read `streamdeck/README.md` before touching it. What was
-tried first and why it was dropped: the third-party `cz.danol.discordmixer` plugin and the
-app's own `electron/discord-rpc.ts` both need a Discord application's client secret; the one
-in `discord-rpc.ts` is dead (`invalid_client`), creating a new application is behind an
-animated hCaptcha, and resetting an existing one's secret needs a password re-check that
-refused the vault password. So `/api/discord/*` in the app is still broken; point it at the
-same StreamKit sign-in if the in-app mixer is ever wanted again. `taskkill /F /T /IM
-StreamDeck.exe` from the agent shell kills only the plugins' console hosts and leaves the
-app running: use `Stop-Process` on the `StreamDeck` process, and check it is gone before
-editing a profile.
-
-Stream Deck only reads plugins and profiles at start and rewrites profiles from memory, so
-to install the plugin or place a key by hand-editing `ProfilesV3\...\manifest.json`: kill
-`StreamDeck.exe`, edit, start it again through the launcher connector. Third-party plugin
-manifests there may be encrypted (Elgato's Discord one starts with `ELGATO`); its action
-UUIDs are readable in its `en.json`.

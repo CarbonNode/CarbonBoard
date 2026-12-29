@@ -23,6 +23,27 @@ function Start-Detached([string]$File, [string]$Arguments = '') {
   # Fallback: explorer is outside the job too.
   Start-Process explorer.exe -ArgumentList $cmd
 }
+
+# The Stream Deck app can quit seconds into its own start at sign-in, with no crash recorded
+# (2026-11-11 and 2026-12-27): every audio-profile key is dead and nothing says so. Its log tells
+# that apart from a quit on purpose: a start that worked says "Device connected". So start it only
+# when this sign-in's log has no such line, or this sign-in has no log. An app that did connect a
+# deck and is gone now was closed (him, or a deck page edit) and is left alone.
+function Test-DeckStartDied([string]$DeckLog, [datetime]$SignIn, [datetime]$Now) {
+  $f = Get-Item $DeckLog -ErrorAction SilentlyContinue
+  $settled = $Now.AddMinutes(-5)
+  if (-not $f -or $SignIn -gt $settled -or $f.LastWriteTime -gt $settled) { return $false }
+  if ($f.LastWriteTime -lt $SignIn) { return $true }
+  return -not (Select-String -Path $DeckLog -Pattern 'Device connected' -SimpleMatch -Quiet)
+}
+$deckExe = "$env:ProgramFiles\Elgato\StreamDeck\StreamDeck.exe"
+$shell = Get-Process explorer -ErrorAction SilentlyContinue | Sort-Object StartTime | Select-Object -First 1
+if ($shell -and (Test-Path $deckExe) -and -not (Get-Process StreamDeck -ErrorAction SilentlyContinue) -and
+    (Test-DeckStartDied "$env:APPDATA\Elgato\StreamDeck\logs\StreamDeck.log" $shell.StartTime (Get-Date))) {
+  Start-Detached $deckExe '--runinbk'
+  Add-Content -Path $log -Value ("{0}  started the Stream Deck app: it was not running and never connected a deck this sign-in" -f (Get-Date -Format s))
+}
+
 $p = Get-Process CarbonBoard -ErrorAction SilentlyContinue
 if (-not $p) {
   Start-Detached $exe "--minimized"

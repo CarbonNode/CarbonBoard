@@ -59,6 +59,11 @@ in-memory caches so it pops instantly:
   at the top of the menu. A plain unplug (`disconnected` -> `purged` -> `detached`) is not stuck.
   Log: `carbonboard-data/streamdeck.log`. Without the app, `pnputil /restart-device
   "USB\VID_0FD9&PID_0080\<serial>"` from the agent shell (SYSTEM) does the same for one deck.
+- **The Stream Deck app died at sign-in** (2026-11-11, 2026-12-27; cause unknown, no crash recorded): the
+  watch above only sees a running app that lost a deck. `_watchdog.ps1` (every minute) starts the app
+  when, 5 minutes on, it is not running and its log shows no `Device connected` for this sign-in. An app
+  that had connected a deck and was then closed is left closed. Each start is a line in `watchdog.log`.
+  Test: `scripts/watchdog.test.ps1`.
 
 ### The device picker API (2026-11-13): Cortex Desktop's Shift+` Audio tab
 

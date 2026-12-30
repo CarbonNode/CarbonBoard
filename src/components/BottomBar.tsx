@@ -173,17 +173,18 @@ export function BottomBar() {
           <div className="flex items-center gap-2 flex-shrink-0">
             <button
               onClick={handleMicToggle}
+              disabled={state.settings.translateHold}
               className={`flex items-center gap-1 px-2 py-1 rounded text-xs font-medium transition-colors flex-shrink-0 ${
                 state.micPassthroughActive
                   ? 'bg-green-600 hover:bg-green-700 text-white'
                   : 'bg-bg-tertiary hover:bg-accent/20 text-text-secondary'
               }`}
-              title={state.micPassthroughActive ? 'Mic passthrough ON' : 'Mic passthrough OFF'}
+              title={state.settings.translateHold ? 'Turn off Translate in the soundboard to use your mic' : state.micPassthroughActive ? 'Mic passthrough ON' : 'Mic passthrough OFF'}
             >
               <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
               </svg>
-              {state.micPassthroughActive ? 'ON' : 'OFF'}
+              {state.settings.translateHold ? 'Muted by Translate' : state.micPassthroughActive ? 'ON' : 'OFF'}
             </button>
 
             <select

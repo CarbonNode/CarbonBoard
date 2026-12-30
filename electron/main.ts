@@ -500,6 +500,8 @@ function getSettings(): Settings {
   rows.forEach((row) => {
     settings[row.key] = JSON.parse(row.value);
   });
+  // Mask the saved mic choice. A restart must read the hold before the first capture.
+  if (settings.translateHold === true) settings.micPassthroughEnabled = false;
   return settings as unknown as Settings;
 }
 
@@ -514,6 +516,8 @@ function updateSettings(updates: Partial<Settings>): Settings {
     'INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)'
   );
   Object.entries(updates).forEach(([key, value]) => {
+    // Includes tray, Stream Deck, boot policy, renderer and the LAN settings API.
+    if (key === 'translateHold' || (key === 'micPassthroughEnabled' && getSettings().translateHold)) return;
     upsert.run(key, JSON.stringify(value));
   });
 
@@ -1375,6 +1379,7 @@ if (!gotTheLock) {
             inputs: inputs.filter(n => !audioRig.isCable(n)).map(name => ({ name, current: audioRig.sameDevice(name, mic) })),
             outputs: outputs.filter(n => !/cable input/i.test(n)).map(name => ({ name, current: audioRig.sameDevice(name, out) })),
             micMuted: !getSettings().micPassthroughEnabled,
+            translateHold: getSettings().translateHold === true,
           }));
           return;
         }
@@ -1432,6 +1437,43 @@ if (!gotTheLock) {
           return;
         }
 
+        if (req.method === 'POST' && pathname === '/api/audio/translate') {
+          if (req.socket.remoteAddress !== '127.0.0.1' || req.headers.origin !== undefined ||
+              req.headers['content-type'] !== 'application/json') {
+            res.writeHead(403);
+            res.end(JSON.stringify({ error: 'Only the local translator can change this mute.' }));
+            return;
+          }
+          const hold = (await readJsonBody(req))?.hold;
+          if (typeof hold !== 'boolean') {
+            res.writeHead(400);
+            res.end(JSON.stringify({ error: 'Expected a boolean hold.' }));
+            return;
+          }
+          db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('translateHold', ?)").run(JSON.stringify(hold));
+          mainWindow?.webContents.send('settings:updated');
+          // The flag alone says nothing about a capture the renderer still has open.
+          if (hold && !await new Promise<boolean>(resolve => {
+            const finish = (ok: boolean) => {
+              clearTimeout(timer);
+              ipcMain.removeListener('mic:telemetry', check);
+              resolve(ok);
+            };
+            const check = (e: Electron.IpcMainEvent, t: MicTelemetry) => {
+              if (e.sender === mainWindow?.webContents && t.translateHeld && !t.passthrough) finish(true);
+            };
+            const timer = setTimeout(() => finish(false), 5000);
+            ipcMain.on('mic:telemetry', check);
+          })) {
+            res.writeHead(503);
+            res.end(JSON.stringify({ error: 'CarbonBoard could not confirm that your microphone stopped.' }));
+            return;
+          }
+          res.writeHead(200);
+          res.end(JSON.stringify({ ...micFlags(), translateHold: getSettings().translateHold }));
+          return;
+        }
+
         // GET /api/audio/mic -- the mute flag and the mic volume, nothing else.
         // The Stream Deck keys poll this every second to paint themselves, so it
         // must not touch the audio stack: /api/audio/status costs a PowerShell
@@ -1454,10 +1496,14 @@ if (!gotTheLock) {
               // answer with the flag alone. A key press should not wait on the
               // PowerShell that audioRig.status() spawns.
               if (toggle) {
-                const nowMuted = getSettings().micPassthroughEnabled;
-                updateSettings({ micPassthroughEnabled: !nowMuted });
-                mainWindow?.webContents.send('settings:updated');
-                showAudioToast(nowMuted ? 'Mic muted' : 'Mic unmuted', audioRig.getCaptureMic(), null);
+                const s = getSettings();
+                if (s.translateHold) {
+                  showAudioToast('Mic muted by Translate', 'Turn off Translate in the soundboard first.', null);
+                } else {
+                  updateSettings({ micPassthroughEnabled: !s.micPassthroughEnabled });
+                  mainWindow?.webContents.send('settings:updated');
+                  showAudioToast(s.micPassthroughEnabled ? 'Mic muted' : 'Mic unmuted', audioRig.getCaptureMic(), null);
+                }
                 res.writeHead(200);
                 res.end(JSON.stringify(micFlags()));
                 return;

@@ -1960,6 +1960,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const report = window.electronAPI.reportMicTelemetry;
     const id = window.setInterval(() => {
       report({
+        translateHeld: settingsRef.current.translateHold === true && !micStreamRef.current && !micOutputAudioRef.current,
         passthrough: micPassthroughActiveRef.current,
         level: micLevelRef.current,
         peak: micPeakLevelRef.current,

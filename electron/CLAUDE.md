@@ -76,3 +76,18 @@ Microphone menu), never the Windows default recording device, which stays CABLE 
 `POST /api/audio/output { name }` sets the Windows default playback device (`setDefaultOutput`).
 Both refuse a name the lists do not hold (404) and toast like the tray. The cable's own two ends
 are never offered.
+
+### Translate and the cable (2026-12-30)
+
+The gaming PC's Shift+backtick translator must keep raw speech off CABLE Input. The local Desktop
+process posts JSON `{hold:true}` to `/api/audio/translate` before starting. The per-user settings
+DB keeps this flag across restarts. `getSettings` masks the saved passthrough choice and
+`updateSettings` protects both keys from ordinary changes, including the boot policy. The
+hold succeeds only after the audio window reports the hold, no stream, no output and inactive
+passthrough. Off posts `{hold:false}` to reveal the original choice. A failed acknowledgement
+keeps the hold until released. The LAN and browser origins cannot set or release it.
+
+Run `npm run build:electron && node --test scripts/translate-hold.test.cjs` on Node 22. The test
+uses in-memory SQLite and simulated renderer reports. Hardware and an app opening the physical
+mic directly are outside its coverage. Deploy before Desktop 1.13.137. Release notes, status
+and rollback live in Carbon Cortex's `docs/architecture/popout-live-translate.md`.

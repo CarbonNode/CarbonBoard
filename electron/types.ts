@@ -75,6 +75,7 @@ export interface Settings {
   startWithWindows: boolean;
   // Mic passthrough settings
   micPassthroughEnabled: boolean;
+  translateHold?: boolean;
   micInputDeviceId: string | null;
   monitorVolume: number;
   micVolume: number;

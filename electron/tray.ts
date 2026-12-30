@@ -269,10 +269,12 @@ function buildMenu(): Menu {
       ),
     },
     {
-      label: muted ? 'Mic is MUTED - click to unmute' : 'Mute mic',
+      label: settings.translateHold ? 'Mic muted by Translate' : muted ? 'Mic is MUTED - click to unmute' : 'Mute mic',
+      enabled: !settings.translateHold,
       type: 'checkbox',
       checked: muted,
       click: () => {
+        if (d.getSettings().translateHold) return;
         d.updateSettings({ micPassthroughEnabled: muted } as Partial<Settings>);
         d.settingsChanged();
         d.toast(muted ? 'Mic unmuted' : 'Mic muted', captureMic, null);

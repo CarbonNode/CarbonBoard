@@ -229,5 +229,6 @@ Now, in `src/lib/store.tsx`:
 
 Proof it is muted is the cable, not the flag: `chain.cablePeak` in `/api/audio/status` reads
 about 2e-10 (digital silence) while muted and `renderer.log` has `Mic passthrough stopped`.
-A boot re-enables the passthrough (`enforceAudioRig`), so restarting the app unmutes.
+A boot re-enables normal passthrough (`enforceAudioRig`). The exception is Cortex Desktop's Translate
+hold. See `electron/CLAUDE.md` before changing mute, settings, telemetry or boot.
 `micwatch.ps1` already leaves a deliberately-off passthrough alone.

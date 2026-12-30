@@ -36,6 +36,7 @@ import { app, WebContents } from 'electron';
 
 /** What the renderer reports every 500 ms. */
 export interface MicTelemetry {
+  translateHeld: boolean;
   passthrough: boolean;
   level: number;
   /** Max level since the previous report (speech is bursty; the instantaneous level misses it). */

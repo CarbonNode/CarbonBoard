@@ -66,6 +66,7 @@ export interface Settings {
   startWithWindows: boolean;
   // Mic passthrough settings
   micPassthroughEnabled: boolean;
+  translateHold?: boolean;
   micInputDeviceId: string | null;
   /**
    * The physical mic to capture, BY LABEL. Preferred over micInputDeviceId:
@@ -221,6 +222,7 @@ export interface ElectronAPI {
   restartCable: () => Promise<{ success: boolean; error?: string }>;
   onSettingsUpdated: (callback: () => void) => () => void;
   reportMicTelemetry?: (t: {
+    translateHeld: boolean;
     passthrough: boolean; level: number; peak?: number; gateOpen: boolean; threshold: number; floor: number; clips: number;
   }) => void;
   onMicRestart?: (callback: () => void) => () => void;

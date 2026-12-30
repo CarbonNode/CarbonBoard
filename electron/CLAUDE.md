@@ -87,6 +87,11 @@ hold succeeds only after the audio window reports the hold, no stream, no output
 passthrough. Off posts `{hold:false}` to reveal the original choice. A failed acknowledgement
 keeps the hold until released. The LAN and browser origins cannot set or release it.
 
+That report runs on the page's 500 ms timer. A page hidden for 5 minutes and silent for 30 s has its timers cut to
+once a minute, and a held mic is silent, so a second hold failed with "could not confirm that your microphone stopped"
+although it had. `electron/main.ts` turns that one Chromium feature off (`IntensiveWakeUpThrottling`). Do not use
+`backgroundThrottling: false` for it: that also keeps the hidden window drawing during a game.
+
 Run `npm run build:electron && node --test scripts/translate-hold.test.cjs` on Node 22. The test
 uses in-memory SQLite and simulated renderer reports. Hardware and an app opening the physical
 mic directly are outside its coverage. Deploy before Desktop 1.13.137. Release notes, status

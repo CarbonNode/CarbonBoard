@@ -38,6 +38,9 @@ if (process.platform === 'win32') {
 // ============================================================
 app.commandLine.appendSwitch('enable-features', 'AudioServiceOutOfProcess');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+// This window lives hidden in the tray. With the mic muted it is also silent, and after 30 s Chromium then runs its timers
+// once a minute: the "mic is off" report came too late, so Translate said the mic had not stopped (2026-12-30).
+app.commandLine.appendSwitch('disable-features', 'IntensiveWakeUpThrottling');
 
 // ============================================================
 // Constants and Paths
